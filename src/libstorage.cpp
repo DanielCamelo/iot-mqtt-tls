@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <libstorage.h>
+#include <version_firmware.h>
 
 static const char* kNamespace = "cred";
 static const char* kWiFiSsidKey = "wifi_ssid";
@@ -70,19 +71,9 @@ bool loadFirmwareVersion(String &outVersion) {
 // La version que el dispositivo declara tener.
 //
 // Vive en la memoria no volatil: ahi la escribe la actualizacion remota al
-// terminar, y de ahi se lee en cada arranque. La constante de abajo solo se usa
-// la primera vez, cuando esa casilla todavia esta vacia.
-//
-// FIRMWARE_VERSION la define scripts/add_env_defines.py a partir de la variable
-// de entorno del mismo nombre, que el flujo de trabajo rellena con la etiqueta.
-// En una compilacion local esa variable no existe, de modo que no se define
-// nada y vale el respaldo de abajo. El respaldo dice "local" a proposito: una
-// placa grabada desde el escritorio no es ninguna version publicada, y hacerla
-// pasar por una lo unico que consigue es que el aviso de esa version la
-// encuentre "ya actualizada" y no instale nada.
-#ifndef FIRMWARE_VERSION
-  #define FIRMWARE_VERSION "local-sin-etiqueta"
-#endif
+// terminar, y de ahi se lee en cada arranque. La constante solo se usa la
+// primera vez, cuando esa casilla todavia esta vacia; de donde sale lo explica
+// include/version_firmware.h.
 
 String getFirmwareVersion() {
   String version;
