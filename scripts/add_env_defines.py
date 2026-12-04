@@ -1,40 +1,166 @@
-# Define en tiempo de compilacion las variables opcionales del .env.
+# Define en tiempo de compilacion la configuracion del firmware.
 #
-# Las obligatorias (COUNTRY, MQTT_SERVER, ...) las lee platformio.ini con
-# ${sysenv.VARIABLE}. Las opcionales no pueden ir ahi: si la variable falta,
-# ${sysenv.VARIABLE} se expande a vacio y "-D I2C_SDA=" no compila. Aqui se
-# definen solo si existen, y si no, valen los #ifndef de las cabeceras.
+# De donde salen los valores, por orden de prioridad:
+#   1. Las variables de entorno del proceso. Es por donde las pasa el flujo de
+#      trabajo, que no tiene archivo .env.
+#   2. El archivo .env de la raiz del proyecto.
+#
+# Este guion se ejecuta como paso previo de cada compilacion (extra_scripts en
+# platformio.ini), de modo que el .env se lee **siempre**: desde la terminal,
+# desde el boton de compilar de VS Code, en Windows, en macOS y en Linux.
+#
+# Antes no era asi. platformio.ini leia la configuracion con ${sysenv.VARIABLE},
+# que toma la variable del entorno del proceso y no sabe nada de ningun archivo.
+# Funcionaba solo si antes se habia ejecutado "set -a && source .env && set +a",
+# que es una orden de bash y no existe en PowerShell ni en CMD. En Windows las
+# variables nunca llegaban, y el fallo salia como un error de C++ en secrets.cpp
+# -"expected primary-expression"- que no menciona el .env por ninguna parte.
+#
+# Peor todavia: "-D WIFI_SSID=\"\"" deja la macro **definida y vacia**, de modo
+# que el #ifndef de secrets.cpp no entra y el valor por defecto no se usa. La
+# placa arrancaba, no conectaba a ninguna red y se quedaba midiendo en silencio.
+# Por eso aqui una variable que falta **no se define**, y la compilacion se
+# detiene diciendo cual falta.
 import os
+import sys
+from pathlib import Path
 
 Import("env")
+
+# ---------------------------------------------------------------------------
+# Lectura del .env
+# ---------------------------------------------------------------------------
+
+def leer_archivo_env(ruta):
+    """Devuelve un diccionario con lo que haya en el archivo; vacio si no esta.
+
+    Dos detalles que solo se notan en Windows y que aqui quedan resueltos:
+    el BOM que agregan algunos editores al guardar en UTF-8, que se pegaria al
+    nombre de la primera variable y la volveria irreconocible; y el retorno de
+    carro de los finales de linea, que viajaria dentro del valor y haria que el
+    nombre de la red no coincidiera con ninguna.
+    """
+    valores = {}
+    if not ruta.exists():
+        return valores
+    with open(ruta, encoding="utf-8-sig") as f:
+        for numero, linea in enumerate(f, 1):
+            linea = linea.strip()          # se lleva tambien el \r de Windows
+            if not linea or linea.startswith("#") or "=" not in linea:
+                continue
+            nombre, valor = linea.split("=", 1)
+            nombre, valor = nombre.strip(), valor.strip()
+            if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
+                valor = valor[1:-1]
+            if not nombre.isidentifier():
+                print(f"[config] {ruta.name}:{numero}: '{nombre}' no es un nombre "
+                      f"de variable valido; se ignora")
+                continue
+            valores[nombre] = valor
+    return valores
+
+RAIZ = Path(env.subst("$PROJECT_DIR"))
+ARCHIVO_ENV = RAIZ / ".env"
+del_archivo = leer_archivo_env(ARCHIVO_ENV)
+
+# El entorno manda sobre el archivo. Asi el flujo de trabajo sigue funcionando
+# igual -no tiene .env- y quien quiera probar un valor distinto puede exportarlo
+# sin tocar el archivo.
+config = dict(del_archivo)
+config.update({n: v for n, v in os.environ.items() if v.strip()})
+
+def origen(nombre):
+    if os.environ.get(nombre, "").strip():
+        return "entorno"
+    return ARCHIVO_ENV.name
+
+# ---------------------------------------------------------------------------
+# La configuracion que el firmware necesita si o si
+# ---------------------------------------------------------------------------
+
+OBLIGATORIAS = {
+    "COUNTRY": "texto",
+    "STATE": "texto",
+    "CITY": "texto",
+    "MQTT_SERVER": "texto",
+    "MQTT_PORT": "numero",
+    "MQTT_USER": "texto",
+    "MQTT_PASSWORD": "texto",
+    "WIFI_SSID": "texto",
+    "WIFI_PASSWORD": "texto",
+}
 
 OPCIONALES = {
     "I2C_SDA": "numero",    # pin SDA del bus I2C
     "I2C_SCL": "numero",    # pin SCL del bus I2C
     "OTA_MODEL": "texto",   # modelo de placa en el canal flota/<modelo>/ota
     # La version que el binario declara tener. El flujo de trabajo la rellena
-    # con la etiqueta antes de compilar; en el escritorio no existe, y entonces
-    # vale el respaldo de src/libstorage.cpp. Tiene que pasar por aqui y no por
-    # platformio.ini: ahi "${sysenv.FIRMWARE_VERSION}" se expandiria a vacio
-    # cuando falta, y el binario quedaria diciendo que su version es la cadena
-    # vacia sin que nada fallara.
+    # con la etiqueta; en el escritorio no existe, y entonces vale el respaldo
+    # de include/version_firmware.h.
     "FIRMWARE_VERSION": "texto",
 }
 
-for nombre, tipo in OPCIONALES.items():
-    valor = os.environ.get(nombre, "").strip()
-    if not valor:
-        continue
+def definir(nombre, valor, tipo):
     if tipo == "numero":
         try:
             int(valor)
         except ValueError:
-            print(f"[add_env_defines] {nombre}='{valor}' no es un numero; se ignora")
-            continue
+            return f"'{valor}' no es un numero"
         env.Append(CPPDEFINES=[(nombre, valor)])
     else:
         env.Append(CPPDEFINES=[(nombre, env.StringifyMacro(valor))])
-    print(f"[add_env_defines] {nombre}={valor}")
+    return None
+
+faltan, malos = [], []
+for nombre, tipo in OBLIGATORIAS.items():
+    valor = config.get(nombre, "").strip()
+    if not valor:
+        faltan.append(nombre)
+        continue
+    problema = definir(nombre, valor, tipo)
+    if problema:
+        malos.append(f"{nombre}: {problema}")
+    else:
+        # El valor no se imprime: entre estas variables hay dos contrasenas y
+        # el registro de una compilacion en la nube es publico.
+        print(f"[config] {nombre} <- {origen(nombre)}")
+
+if faltan or malos:
+    print("")
+    print("=" * 72)
+    print("  LA CONFIGURACION DEL FIRMWARE ESTA INCOMPLETA")
+    print("=" * 72)
+    if faltan:
+        print("  Faltan estas variables: " + ", ".join(faltan))
+    for m in malos:
+        print(f"  Valor invalido -> {m}")
+    print("")
+    if not ARCHIVO_ENV.exists():
+        print(f"  No existe {ARCHIVO_ENV}.")
+        print("  Copie .env.template como .env y escriba ahi sus valores:")
+        print("")
+        print("      cp .env.template .env        (en Windows: copy .env.template .env)")
+    else:
+        print(f"  El archivo {ARCHIVO_ENV.name} existe, pero no trae esas variables.")
+        print("  Compruebe que cada linea tenga la forma NOMBRE=valor, sin espacios")
+        print("  alrededor del signo igual, y que el archivo no se haya guardado como")
+        print("  .env.txt.")
+    print("")
+    print("  No hace falta exportar nada ni ejecutar ningun guion aparte: este")
+    print("  archivo se lee solo en cada compilacion.")
+    print("=" * 72)
+    print("")
+    sys.exit(1)
+
+for nombre, tipo in OPCIONALES.items():
+    valor = config.get(nombre, "").strip()
+    if not valor:
+        continue
+    problema = definir(nombre, valor, tipo)
+    if problema:
+        print(f"[config] {nombre}: {problema}; se ignora")
+    else:
+        print(f"[config] {nombre}={valor} <- {origen(nombre)}")
 
 # ROOT_CA no puede viajar como "-D": un certificado tiene saltos de linea y el
 # escapado de los defines no los soporta. Antes se descartaba, y ese descarte
@@ -57,7 +183,7 @@ for nombre, tipo in OPCIONALES.items():
 # La clave publica no es un secreto: sirve para comprobar firmas, no para
 # hacerlas. Se puede dejar en el repositorio a la vista. La privada es la que
 # vive en un secret y no sale del flujo de trabajo.
-clave = os.environ.get("OTA_PUBLIC_KEY", "").strip().strip('"')
+clave = config.get("OTA_PUBLIC_KEY", "").strip().strip('"')
 if not clave:
     print("[add_env_defines] OTA_PUBLIC_KEY sin definir; se usa la de libfirma.cpp")
 elif "BEGIN PUBLIC KEY" not in clave:
@@ -73,7 +199,7 @@ else:
     env.Append(CPPDEFINES=["CLAVE_OTA_DESDE_ENTORNO"])
     print("[add_env_defines] OTA_PUBLIC_KEY tomada del entorno")
 
-ca = os.environ.get("ROOT_CA", "").strip().strip('"')
+ca = config.get("ROOT_CA", "").strip().strip('"')
 if not ca:
     print("[add_env_defines] ROOT_CA sin definir; se usa el de secrets.cpp")
 elif "BEGIN CERTIFICATE" not in ca:

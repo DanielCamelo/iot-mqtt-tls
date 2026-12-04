@@ -37,13 +37,10 @@ WIFI_PASSWORD=MiPassInicial
 ### 2. Compilar y subir al ESP32
 
 ```bash
-# Opción recomendada
-python scripts/build_with_env.py upload
-
-# Opción manual
-set -a && source .env && set +a
 pio run -t upload
 ```
+
+El `.env` se lee solo en cada compilación. Sirve igual el botón **Upload** de la extensión de PlatformIO en VS Code.
 
 ### 3. Configurar Wi‑Fi (primera vez)
 
@@ -182,7 +179,6 @@ GitHub Actions compilará el firmware, lo subirá a S3 como `firmware_v1.2.0.bin
 │   ├── test_unit/        # Unit tests — entorno native
 │   └── test_hardware/    # Integration tests — ESP32-S3
 ├── scripts/
-│   ├── build_with_env.py # Build con variables de entorno
 │   ├── add_env_defines.py# Inyección de ROOT_CA multilínea
 │   └── coverage.sh       # Generador de reporte lcov
 ├── .github/workflows/
@@ -198,7 +194,7 @@ GitHub Actions compilará el firmware, lo subirá a S3 como `firmware_v1.2.0.bin
 |---|---|
 | Portal no abre | Escribe manualmente `http://192.168.4.1` y desactiva datos móviles |
 | No aparece el AP | Apaga/enciende o mantén BOOT 3+ s al encender |
-| `pio run` falla con `MQTT_PORT` vacío | Carga el `.env` antes: `set -a && source .env && set +a` |
+| La compilación se detiene diciendo que falta configuración | Falta el `.env` o alguna de sus variables; el propio mensaje dice cuáles |
 | OTA no llega | Verifica los Secrets de GitHub y que el dispositivo esté suscrito al tópico OTA |
 | Runner offline | El pipeline continúa — hardware tests tienen `continue-on-error: true` |
 

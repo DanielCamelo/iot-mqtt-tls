@@ -31,14 +31,16 @@ Notas:
 ### Cómo compilar y subir localmente
 - Compilar:
 ```bash
-python scripts/build_with_env.py
+pio run
 ```
 - Subir al dispositivo:
 ```bash
-python scripts/build_with_env.py upload
+pio run -t upload
 ```
 
-El archivo `platformio.ini` ejecuta `scripts/add_env_defines.py` como `extra_scripts`, que lee `.env` y exporta las claves como macros de compilación (sin tener que pasar `-D` manualmente).
+El archivo `platformio.ini` ejecuta `scripts/add_env_defines.py` como `extra_scripts`, de modo que el `.env` se lee **antes de cada compilación**, sin que haya que exportar nada ni ejecutar ningún guion aparte. Una variable de entorno del mismo nombre manda sobre lo que diga el archivo, que es como las pasa el flujo de trabajo.
+
+Si falta alguna variable obligatoria, la compilación se detiene antes de empezar y dice cuál falta.
 
 ### Configurar GitHub Secrets (para CI/CD y OTA)
 Ve a GitHub → repo → Settings → Secrets and variables → Actions → New repository secret y añade:
