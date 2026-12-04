@@ -46,13 +46,46 @@ Si falta alguna variable obligatoria, la compilación se detiene antes de empeza
 Ve a GitHub → repo → Settings → Secrets and variables → Actions → New repository secret y añade:
 
 Secrets para build (si tu workflow los usa):
-- `COUNTRY`, `STATE`, `CITY`
-- `MQTT_SERVER`, `MQTT_PORT`, `MQTT_USER` (opcional), `MQTT_PASSWORD` (opcional)
+- `MQTT_SERVER`, `MQTT_USER`, `MQTT_PASSWORD`
+- `WIFI_SSID`, `WIFI_PASSWORD`
 - `ROOT_CA` (opcional; solo si el broker lo firma una autoridad distinta de Let's Encrypt)
 
 Secrets para OTA (usados por el trabajo `build-and-publish` de `.github/workflows/ci.yml`):
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
-- `MQTT_SERVER`, `MQTT_PORT`, `MQTT_USER` (opcional), `MQTT_PASSWORD` (opcional)
+- `FIRMWARE_SIGNING_KEY`
+- `OTA_MQTT_USER`, `OTA_MQTT_PASSWORD` (el perfil de servicio del broker, no el del sensor)
+
+### Variables del repositorio, que no son lo mismo
+
+En la misma pantalla, la pestaña **Variables** guarda valores a la vista. Ahí van los cuatro que
+no son secretos:
+
+| Variable | Valor típico |
+|---|---|
+| `COUNTRY`, `STATE`, `CITY` | los tres primeros niveles del canal de telemetría |
+| `MQTT_PORT` | `8883` |
+| `OTA_TANDA` | la tanda con la que arranca un despliegue |
+| `OTA_PUBLIC_KEY` | la clave con la que el dispositivo comprueba firmas |
+
+No es una cuestión de orden. **GitHub tapa el valor de un secret en todo el registro, por corto
+que sea.** Con `COUNTRY` guardado como secret y valiendo `co`, en el registro se lee `[***nfig]`
+donde decía `[config]`, `github.***m` donde decía `github.com` y `--***ntent-type` donde decía
+`--content-type`. En una sola ejecución se contaron 266 sustituciones, y entre ellas los mensajes
+de error, que son justo los que hay que poder leer.
+
+Los flujos de trabajo aceptan las dos formas —`${{ vars.X || secrets.X }}`—, de modo que un
+repositorio que ya los tenga como secrets sigue funcionando.
+
+Si vienes de tenerlos como secrets, el paso son **dos movimientos, y el segundo es el que se
+olvida**:
+
+1. Crear la variable en la pestaña *Variables*.
+2. **Borrar el secret del mismo nombre.**
+
+Sin el segundo, el registro sigue mutilado. GitHub registra la máscara de **todo secret que el
+flujo menciona**, aunque gane la variable y el valor del secret no se use: basta con que
+`secrets.COUNTRY` aparezca en la expresión. Con la variable puesta y el secret todavía ahí se
+contaron 214 sustituciones; una vez borrado, ninguna.
 
 El cifrado del aviso OTA se deduce del puerto: con `MQTT_PORT` igual a `8883` se publica sobre TLS. Mientras `S3_BUCKET_NAME` esté vacío, los dos pasos de publicación se omiten.
 

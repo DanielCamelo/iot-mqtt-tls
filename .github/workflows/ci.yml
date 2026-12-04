@@ -154,11 +154,29 @@ jobs:
       - name: Build firmware
         run: platformio run
         env:
-          COUNTRY: ${{ secrets.COUNTRY }}
-          STATE: ${{ secrets.STATE }}
-          CITY: ${{ secrets.CITY }}
+          # Estos cuatro se leen como variable del repositorio y tambien como
+          # secret, igual que OTA_PUBLIC_KEY. No son secretos: el codigo de pais,
+          # el departamento y la ciudad son los tres primeros niveles del canal de
+          # telemetria, que cualquiera que escuche el broker ve, y 8883 es el
+          # puerto normalizado de MQTT sobre TLS.
+          #
+          # Y guardarlos como secret hace dano. GitHub tapa el valor de un secret
+          # en todo el registro por corto que sea: con COUNTRY igual a "co", las
+          # palabras config, command, content-type y github.com salen mutiladas, y
+          # tambien los mensajes de error, que son los que hay que poder leer. En
+          # una sola ejecucion se contaron 266 sustituciones.
+          #
+          # Pasarlos a variable son DOS pasos, y el segundo es facil de olvidar:
+          # crear la variable y despues BORRAR el secret. GitHub registra la
+          # mascara de todo secret que el flujo menciona, aunque gane la variable
+          # y su valor no se use; mientras el secret exista, el registro sigue
+          # mutilado. Comprobado en un repositorio de ensayo: con la variable
+          # puesta y el secret todavia ahi, 214 sustituciones.
+          COUNTRY: ${{ vars.COUNTRY || secrets.COUNTRY }}
+          STATE: ${{ vars.STATE || secrets.STATE }}
+          CITY: ${{ vars.CITY || secrets.CITY }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           MQTT_USER: ${{ secrets.MQTT_USER }}
           MQTT_PASSWORD: ${{ secrets.MQTT_PASSWORD }}
           WIFI_SSID: ${{ secrets.WIFI_SSID }}
@@ -261,7 +279,7 @@ jobs:
           # anuncio va a toda la flota de una vez.
           OTA_TANDA: ${{ vars.OTA_TANDA }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           # El aviso no se publica con la identidad del dispositivo. La lista de
           # accesos del broker solo deja escribir en flota/+/ota al perfil de
           # servicio; con las credenciales del sensor el broker cierra la

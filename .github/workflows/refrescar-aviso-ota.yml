@@ -118,7 +118,7 @@ jobs:
           OTA_TANDA: ${{ github.event.inputs.tanda || vars.OTA_TANDA }}
           OTA_PRUEBA: ${{ github.event.inputs.prueba }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           # El aviso no se publica con la identidad del dispositivo. La lista de
           # accesos del broker solo deja escribir en flota/+/ota al perfil de
           # servicio; con las credenciales del sensor el broker cierra la

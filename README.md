@@ -125,12 +125,16 @@ Para que el OTA deploy funcione, configura estos secrets en tu repo → Settings
 | Secret | Descripción |
 |---|---|
 | `MQTT_SERVER` | Host del broker MQTT |
-| `MQTT_PORT` | Puerto (normalmente 8883) |
-| `MQTT_USER` / `MQTT_PASSWORD` | Credenciales MQTT |
+| `MQTT_USER` / `MQTT_PASSWORD` | Credenciales MQTT del sensor |
+| `OTA_MQTT_USER` / `OTA_MQTT_PASSWORD` | Credenciales del perfil de servicio, el que publica el aviso |
 | `WIFI_SSID` / `WIFI_PASSWORD` | Red WiFi de producción |
-| `COUNTRY` / `STATE` / `CITY` | Tres primeros niveles del tópico MQTT |
 | `S3_BUCKET_NAME` | Bucket S3 para el firmware. Sin él, los dos pasos de publicación se omiten y la compilación termina en verde |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` | Credenciales AWS |
+| `FIRMWARE_SIGNING_KEY` | Clave privada con la que se firma el binario |
+
+`COUNTRY`, `STATE`, `CITY`, `MQTT_PORT`, `OTA_TANDA` y `OTA_PUBLIC_KEY` **no van como secrets**:
+van en la pestaña *Variables* de la misma pantalla. El motivo está en
+[SECRETS_SETUP.md](SECRETS_SETUP.md): un secret de valor corto deja el registro ilegible.
 
 ### Runner self-hosted (hardware tests en CI)
 
