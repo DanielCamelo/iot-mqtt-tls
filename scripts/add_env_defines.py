@@ -12,6 +12,13 @@ OPCIONALES = {
     "I2C_SDA": "numero",    # pin SDA del bus I2C
     "I2C_SCL": "numero",    # pin SCL del bus I2C
     "OTA_MODEL": "texto",   # modelo de placa en el canal flota/<modelo>/ota
+    # La version que el binario declara tener. El flujo de trabajo la rellena
+    # con la etiqueta antes de compilar; en el escritorio no existe, y entonces
+    # vale el respaldo de src/libstorage.cpp. Tiene que pasar por aqui y no por
+    # platformio.ini: ahi "${sysenv.FIRMWARE_VERSION}" se expandiria a vacio
+    # cuando falta, y el binario quedaria diciendo que su version es la cadena
+    # vacia sin que nada fallara.
+    "FIRMWARE_VERSION": "texto",
 }
 
 for nombre, tipo in OPCIONALES.items():

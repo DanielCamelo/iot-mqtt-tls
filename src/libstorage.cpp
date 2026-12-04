@@ -67,22 +67,31 @@ bool loadFirmwareVersion(String &outVersion) {
   return true;
 }
 
+// La version que el dispositivo declara tener.
+//
+// Vive en la memoria no volatil: ahi la escribe la actualizacion remota al
+// terminar, y de ahi se lee en cada arranque. La constante de abajo solo se usa
+// la primera vez, cuando esa casilla todavia esta vacia.
+//
+// FIRMWARE_VERSION la define scripts/add_env_defines.py a partir de la variable
+// de entorno del mismo nombre, que el flujo de trabajo rellena con la etiqueta.
+// En una compilacion local esa variable no existe, de modo que no se define
+// nada y vale el respaldo de abajo. El respaldo dice "local" a proposito: una
+// placa grabada desde el escritorio no es ninguna version publicada, y hacerla
+// pasar por una lo unico que consigue es que el aviso de esa version la
+// encuentre "ya actualizada" y no instale nada.
+#ifndef FIRMWARE_VERSION
+  #define FIRMWARE_VERSION "local-sin-etiqueta"
+#endif
+
 String getFirmwareVersion() {
   String version;
   if (loadFirmwareVersion(version)) {
     return version;
   }
-  // Si no hay versi?n guardada, retornar la constante por defecto
-  // y guardarla para futuras referencias
-  #ifndef FIRMWARE_VERSION
-    String defaultVersion = "v1.1.1";
-    saveFirmwareVersion(defaultVersion); // Guardar versi?n inicial
-    return defaultVersion;
-  #else
-    String defaultVersion = String(FIRMWARE_VERSION);
-    saveFirmwareVersion(defaultVersion); // Guardar versi?n inicial
-    return defaultVersion;
-  #endif
+  String defaultVersion = String(FIRMWARE_VERSION);
+  saveFirmwareVersion(defaultVersion); // Queda guardada para los arranques siguientes
+  return defaultVersion;
 }
 
 // ---------------------------------------------------------------------------
