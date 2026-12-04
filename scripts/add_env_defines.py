@@ -86,11 +86,34 @@ OBLIGATORIAS = {
     "MQTT_PORT": "numero",
     "MQTT_USER": "texto",
     "MQTT_PASSWORD": "texto",
-    "WIFI_SSID": "texto",
-    "WIFI_PASSWORD": "texto",
 }
 
+# ---------------------------------------------------------------------------
+# La que es util pero el firmware sabe vivir sin ella
+# ---------------------------------------------------------------------------
+#
+# WIFI_SSID y WIFI_PASSWORD estan aqui y no entre las obligatorias, y el motivo
+# es de diseno, no de comodidad. La red es lo unico que cambia de un dispositivo
+# a otro: cada placa queda instalada en un sitio distinto, con una red distinta.
+# Por eso el firmware trae portal cautivo: en el primer arranque, si la NVS esta
+# vacia, levanta un punto de acceso, el instalador escribe ahi el nombre y la
+# clave de la red de ese sitio, y quedan guardadas en la NVS. Una actualizacion
+# remota no las toca, de modo que el dispositivo sigue leyendo las suyas.
+#
+# Fijarlas en la compilacion tiene ademas un coste que no se ve: las credenciales
+# se compilan como cadenas, asi que el binario publicado las lleva en claro.
+# Quien descargue un firmware del repositorio -o vuelque la memoria de una placa-
+# se lleva la clave de esa red. Poner una sola red para toda la flota reparte esa
+# clave entre todos y no sirve a ninguno.
+#
+# Siguen admitidas para un caso concreto: la placa del banco de pruebas, que
+# siempre esta en la misma red y donde ahorra abrir el portal en cada borrado de
+# la NVS. Cuando las dos estan definidas, se marca WIFI_DESDE_ENTORNO y el
+# firmware las usa como reserva si las guardadas dejan de conectar.
+
 OPCIONALES = {
+    "WIFI_SSID": "texto",       # red de reserva; lo normal es el portal cautivo
+    "WIFI_PASSWORD": "texto",   # su clave; no se imprime en el registro
     "I2C_SDA": "numero",    # pin SDA del bus I2C
     "I2C_SCL": "numero",    # pin SCL del bus I2C
     "OTA_MODEL": "texto",   # modelo de placa en el canal flota/<modelo>/ota
@@ -152,6 +175,11 @@ if faltan or malos:
     print("")
     sys.exit(1)
 
+# El bucle de las opcionales imprime el valor, que para un pin o un modelo de
+# placa es justo lo que hace falta ver. Para una contrasena no: el registro de
+# una compilacion en la nube es publico.
+SIN_IMPRIMIR_VALOR = {"WIFI_PASSWORD"}
+
 for nombre, tipo in OPCIONALES.items():
     valor = config.get(nombre, "").strip()
     if not valor:
@@ -159,8 +187,25 @@ for nombre, tipo in OPCIONALES.items():
     problema = definir(nombre, valor, tipo)
     if problema:
         print(f"[config] {nombre}: {problema}; se ignora")
+    elif nombre in SIN_IMPRIMIR_VALOR:
+        print(f"[config] {nombre} <- {origen(nombre)}")
     else:
         print(f"[config] {nombre}={valor} <- {origen(nombre)}")
+
+# La reserva del firmware son las dos juntas o ninguna. Una sola no conecta a
+# nada, y dejarla pasar en silencio llevaria a buscar el fallo en la placa.
+tiene_ssid = bool(config.get("WIFI_SSID", "").strip())
+tiene_clave = bool(config.get("WIFI_PASSWORD", "").strip())
+if tiene_ssid and tiene_clave:
+    env.Append(CPPDEFINES=["WIFI_DESDE_ENTORNO"])
+    print("[add_env_defines] red de reserva compilada en el binario")
+elif tiene_ssid or tiene_clave:
+    falta = "WIFI_PASSWORD" if tiene_ssid else "WIFI_SSID"
+    print(f"[add_env_defines] hay media red de reserva: falta {falta}. "
+          "No se compila ninguna; el dispositivo usara su portal cautivo")
+else:
+    print("[add_env_defines] sin red de reserva; cada dispositivo usa su portal "
+          "cautivo y lo que tenga guardado en la NVS")
 
 # ROOT_CA no puede viajar como "-D": un certificado tiene saltos de linea y el
 # escapado de los defines no los soporta. Antes se descartaba, y ese descarte

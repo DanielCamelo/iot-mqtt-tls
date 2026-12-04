@@ -30,9 +30,10 @@ MQTT_SERVER=mqtt.tu-dominio.com
 MQTT_PORT=8883
 MQTT_USER=miuser
 MQTT_PASSWORD=supersecreto
-WIFI_SSID=MiWiFiInicial
-WIFI_PASSWORD=MiPassInicial
 ```
+
+La red WiFi no va ahí: cada dispositivo la recibe por su portal cautivo en el primer arranque y la
+guarda en su NVS. Ver [WIFI_SETUP.md](WIFI_SETUP.md).
 
 ### 2. Compilar y subir al ESP32
 
@@ -127,10 +128,13 @@ Para que el OTA deploy funcione, configura estos secrets en tu repo → Settings
 | `MQTT_SERVER` | Host del broker MQTT |
 | `MQTT_USER` / `MQTT_PASSWORD` | Credenciales MQTT del sensor |
 | `OTA_MQTT_USER` / `OTA_MQTT_PASSWORD` | Credenciales del perfil de servicio, el que publica el aviso |
-| `WIFI_SSID` / `WIFI_PASSWORD` | Red WiFi de producción |
 | `S3_BUCKET_NAME` | Bucket S3 para el firmware. Sin él, los dos pasos de publicación se omiten y la compilación termina en verde |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` | Credenciales AWS |
 | `FIRMWARE_SIGNING_KEY` | Clave privada con la que se firma el binario |
+
+`WIFI_SSID` y `WIFI_PASSWORD` **tampoco van aquí**: la red cambia de un dispositivo a otro y entra
+por el portal cautivo, que la guarda en la NVS de cada placa. Ver
+[WIFI_SETUP.md](WIFI_SETUP.md).
 
 `COUNTRY`, `STATE`, `CITY`, `MQTT_PORT`, `OTA_TANDA` y `OTA_PUBLIC_KEY` **no van como secrets**:
 van en la pestaña *Variables* de la misma pantalla. El motivo está en
