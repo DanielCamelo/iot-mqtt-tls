@@ -4,6 +4,35 @@ on:
   push:
     branches: [ main, develop ]
     tags: [ 'v*.*.*' ]
+    # Un cambio que solo toca documentacion no publica firmware.
+    #
+    # Cada integracion en main compila el binario, lo sube al almacenamiento y
+    # avisa a la flota por MQTT. Si lo que cambio fue una frase del README, el
+    # binario es el mismo: ese aviso solo consigue que cada placa descargue otra
+    # vez lo que ya tiene, y deja el aviso retenido apuntando a una version de
+    # paso en lugar de a la ultima publicada.
+    #
+    # Dos detalles de GitHub explican por que el filtro va aqui y solo aqui.
+    #
+    # Las etiquetas no se ven afectadas: la documentacion dice que los filtros
+    # de ruta no se evaluan cuando lo que se empuja es una etiqueta. Una
+    # publicacion de verdad, v1.1.4, sigue compilando y avisando aunque el
+    # cambio que la acompane sea de texto.
+    #
+    # Y en pull_request este filtro NO se puede poner. Cuando un flujo se omite
+    # por ruta, GitHub no marca sus comprobaciones como correctas: las deja en
+    # "Pending", y una comprobacion obligatoria en ese estado bloquea la
+    # integracion sin que nada pueda desbloquearla. Aqui "Unit Tests & Coverage
+    # (native)" es obligatoria, de modo que un PR de solo documentacion se
+    # quedaria sin poder integrarse. Por eso el bloque de abajo no lleva
+    # filtro: en cada PR siguen corriendo las pruebas y la compilacion, que es
+    # donde avisan de una rotura. Lo que se evita es la publicacion al
+    # integrar, que es lo unico que sobraba.
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.vscode/**'
   pull_request:
     branches: [ main ]
 
