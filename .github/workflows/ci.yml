@@ -179,8 +179,14 @@ jobs:
           MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           MQTT_USER: ${{ secrets.MQTT_USER }}
           MQTT_PASSWORD: ${{ secrets.MQTT_PASSWORD }}
-          WIFI_SSID: ${{ secrets.WIFI_SSID }}
-          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
+          # Aqui no van WIFI_SSID ni WIFI_PASSWORD, y es a proposito. El binario
+          # que sale de este flujo va a toda la flota, y cada dispositivo esta
+          # en un sitio distinto con una red distinta: una red fija no le sirve
+          # a ninguno. Cada placa recibe la suya por el portal cautivo del
+          # primer arranque y la guarda en su NVS, que una actualizacion remota
+          # no toca. Y las credenciales se compilan como cadenas, de modo que
+          # ponerlas aqui dejaria la clave de esa red en claro dentro de un
+          # binario publico. Ver WIFI_SETUP.md.
           # Sin este secret se compila con el certificado de Let's Encrypt que
           # trae secrets.cpp, que es el del broker del curso. Hace falta solo
           # para un broker firmado por otra autoridad.

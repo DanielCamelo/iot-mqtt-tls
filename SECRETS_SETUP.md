@@ -5,7 +5,7 @@ Este proyecto usa un archivo `.env` local y GitHub Secrets para manejar credenci
 ### Variables soportadas
 - `COUNTRY`, `STATE`, `CITY`: etiquetas para formar tópicos MQTT.
 - `MQTT_SERVER`, `MQTT_PORT`, `MQTT_USER` (opcional), `MQTT_PASSWORD` (opcional)
-- `WIFI_SSID`, `WIFI_PASSWORD` (solo como valores iniciales; en producción se usa aprovisionamiento por AP y NVS)
+- `WIFI_SSID`, `WIFI_PASSWORD` (**opcionales y normalmente vacías**; la red de cada dispositivo entra por el portal cautivo y vive en su NVS. Ver [WIFI_SETUP.md](WIFI_SETUP.md))
 - `ROOT_CA`: certificado raíz PEM en una sola línea con `\n` entre líneas. Se pueden concatenar varios en un mismo valor, uno detrás de otro, cuando el dispositivo tiene que confiar en más de una autoridad.
 
 ### Crear y llenar `.env`
@@ -19,14 +19,18 @@ MQTT_SERVER=mqtt.tu-dominio.com
 MQTT_PORT=8883
 MQTT_USER=miuser
 MQTT_PASSWORD=supersecreto
-WIFI_SSID=MiWiFiInicial
-WIFI_PASSWORD=MiPassInicial
 ROOT_CA=-----BEGIN CERTIFICATE-----\nMIIF...\n-----END CERTIFICATE-----
 ```
 
 Notas:
 - `ROOT_CA` debe quedar en una sola línea con `\n` donde corresponda salto de línea. Si no lo agregas se toma el certificado de Let's Encrypt que trae `src/secrets.cpp`, que es el que firma los certificados del broker del curso. Para comprobar cuál quedó dentro, la compilación lo dice: `[add_env_defines] ROOT_CA tomado del entorno` o `ROOT_CA sin definir`.
-- `WIFI_SSID`/`WIFI_PASSWORD` son opcionales: el dispositivo guarda credenciales en NVS mediante el portal AP.
+- `WIFI_SSID`/`WIFI_PASSWORD` se dejan fuera a propósito. Cada dispositivo queda instalado en
+  un sitio distinto, con una red distinta: en el primer arranque, si la NVS está vacía, el
+  firmware levanta un punto de acceso, el instalador escribe ahí el nombre y la clave de esa red,
+  y quedan guardadas en la NVS. Una actualización remota no las toca. Llenarlas solo tiene
+  sentido en la placa del banco de pruebas, que siempre está en la misma red; van las dos o
+  ninguna, y la compilación lo dice: `red de reserva compilada en el binario` o `sin red de
+  reserva`.
 
 ### Cómo compilar y subir localmente
 - Compilar:
@@ -47,8 +51,13 @@ Ve a GitHub → repo → Settings → Secrets and variables → Actions → New 
 
 Secrets para build (si tu workflow los usa):
 - `MQTT_SERVER`, `MQTT_USER`, `MQTT_PASSWORD`
-- `WIFI_SSID`, `WIFI_PASSWORD`
 - `ROOT_CA` (opcional; solo si el broker lo firma una autoridad distinta de Let's Encrypt)
+
+**`WIFI_SSID` y `WIFI_PASSWORD` no van aquí.** Un secret de repositorio es un valor único para
+todas las compilaciones, y la red es justo lo que cambia de un dispositivo a otro. Además las
+credenciales se compilan como cadenas: el binario publicado las llevaría en claro, de modo que
+cualquiera que descargue un firmware —o vuelque la memoria de una placa— se lleva la clave de esa
+red. La red de cada dispositivo entra por su portal cautivo.
 
 Secrets para OTA (usados por el trabajo `build-and-publish` de `.github/workflows/ci.yml`):
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
